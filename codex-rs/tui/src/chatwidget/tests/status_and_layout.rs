@@ -69,6 +69,26 @@ async fn app_server_model_verification_renders_warning() {
 }
 
 #[tokio::test]
+async fn status_shows_responses_transport_fallback_after_warning() {
+    let (mut chat, mut rx, _ops) = make_chatwidget_manual(Some("gpt-5.4")).await;
+
+    chat.config.model_provider.wire_api = codex_model_provider_info::WireApi::Responses;
+    handle_warning(
+        &mut chat,
+        "Falling back from WebSockets to HTTPS transport. timeout while connecting",
+    );
+    chat.add_status_output(
+        /*refreshing_rate_limits*/ false,
+        /*request_id*/ None,
+    );
+
+    let cells = drain_insert_history(&mut rx);
+    let rendered = lines_to_single_string(cells.last().expect("status output cell"));
+    assert!(rendered.contains("Responses transport"));
+    assert!(rendered.contains("HTTPS fallback"));
+}
+
+#[tokio::test]
 async fn context_indicator_shows_used_tokens_when_window_unknown() {
     let (mut chat, _rx, _ops) = make_chatwidget_manual(Some("unknown-model")).await;
 

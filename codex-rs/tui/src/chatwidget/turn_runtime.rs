@@ -441,6 +441,9 @@ impl ChatWidget {
 
     pub(super) fn on_warning(&mut self, message: impl Into<String>) {
         let message = message.into();
+        if message.contains("Falling back from WebSockets to HTTPS transport") {
+            self.responses_http_fallback = true;
+        }
         if !self.warning_display_state.should_display(&message) {
             return;
         }

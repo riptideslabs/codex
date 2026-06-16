@@ -226,6 +226,7 @@ impl ChatWidget {
             &self.config,
             self.runtime_model_provider_base_url.as_deref(),
             self.remote_connection.as_ref(),
+            self.responses_http_fallback,
             self.status_account_display.as_ref(),
             token_info,
             total_usage,

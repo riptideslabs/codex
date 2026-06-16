@@ -112,6 +112,7 @@ struct StatusHistoryCell {
     collaboration_mode: Option<String>,
     model_provider: Option<String>,
     remote_connection: Option<RemoteConnectionStatus>,
+    responses_transport: Option<String>,
     show_chatgpt_usage_link: bool,
     account: Option<StatusAccountDisplay>,
     thread_name: Option<String>,
@@ -179,6 +180,7 @@ pub(crate) fn new_status_output_with_rate_limits(
         config,
         /*runtime_model_provider_base_url*/ None,
         /*remote_connection*/ None,
+        /*responses_http_fallback*/ false,
         account_display,
         token_info,
         total_usage,
@@ -202,6 +204,7 @@ pub(crate) fn new_status_output_with_rate_limits_handle(
     config: &Config,
     runtime_model_provider_base_url: Option<&str>,
     remote_connection: Option<&RemoteConnectionStatus>,
+    responses_http_fallback: bool,
     account_display: Option<&StatusAccountDisplay>,
     token_info: Option<&TokenUsageInfo>,
     total_usage: &TokenUsage,
@@ -222,6 +225,7 @@ pub(crate) fn new_status_output_with_rate_limits_handle(
         config,
         runtime_model_provider_base_url,
         remote_connection,
+        responses_http_fallback,
         account_display,
         token_info,
         total_usage,
@@ -250,6 +254,7 @@ impl StatusHistoryCell {
         config: &Config,
         runtime_model_provider_base_url: Option<&str>,
         remote_connection: Option<&RemoteConnectionStatus>,
+        responses_http_fallback: bool,
         account_display: Option<&StatusAccountDisplay>,
         token_info: Option<&TokenUsageInfo>,
         total_usage: &TokenUsage,
@@ -319,6 +324,18 @@ impl StatusHistoryCell {
             workspace_root_suffix.as_deref(),
         );
         let model_provider = format_model_provider(config, runtime_model_provider_base_url);
+        let responses_transport = if config.model_provider.wire_api == WireApi::Responses {
+            Some(
+                if responses_http_fallback {
+                    "HTTPS fallback"
+                } else {
+                    "WebSocket"
+                }
+                .to_string(),
+            )
+        } else {
+            None
+        };
         let show_chatgpt_usage_link = config.model_provider.requires_openai_auth;
         let account = compose_account_display(account_display);
         let session_id = session_id.as_ref().map(std::string::ToString::to_string);
@@ -360,6 +377,7 @@ impl StatusHistoryCell {
                 collaboration_mode: collaboration_mode.map(ToString::to_string),
                 model_provider,
                 remote_connection: remote_connection.cloned(),
+                responses_transport,
                 show_chatgpt_usage_link,
                 account,
                 thread_name,
@@ -753,6 +771,9 @@ impl HistoryCell for StatusHistoryCell {
         if self.model_provider.is_some() {
             push_label(&mut labels, &mut seen, "Model provider");
         }
+        if self.responses_transport.is_some() {
+            push_label(&mut labels, &mut seen, "Responses transport");
+        }
         if account_value.is_some() {
             push_label(&mut labels, &mut seen, "Account");
         }
@@ -827,6 +848,12 @@ impl HistoryCell for StatusHistoryCell {
         lines.push(formatter.line("Model", model_spans));
         if let Some(model_provider) = self.model_provider.as_ref() {
             lines.push(formatter.line("Model provider", vec![Span::from(model_provider.clone())]));
+        }
+        if let Some(responses_transport) = self.responses_transport.as_ref() {
+            lines.push(formatter.line(
+                "Responses transport",
+                vec![Span::from(responses_transport.clone())],
+            ));
         }
         lines.push(formatter.line("Directory", vec![Span::from(directory_value)]));
         lines.push(formatter.line("Permissions", vec![Span::from(self.permissions.clone())]));
